@@ -20,6 +20,11 @@ label{display:block;font-size:14px;margin:8px 0 4px}input,select{font:inherit;co
 output{display:block;background:var(--pale);border-radius:8px;padding:14px;margin-top:16px}.row{display:grid;grid-template-columns:120px 1fr 48px;gap:10px;align-items:center;margin:8px 0}.track{height:18px}.fill{height:18px;background:var(--blue);border-radius:0 4px 4px 0}
 .scroll{overflow-x:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left;white-space:normal;min-width:180px}th{position:sticky;top:0;background:var(--card)}a{color:var(--blue)}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);padding:6px 10px;border-radius:6px;font-size:13px;display:none;z-index:5}
+.fill{transition:width .7s cubic-bezier(.2,.7,.2,1)}#trend .bar{transform-box:fill-box;transform-origin:bottom;transition:transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i)*.12s)}#trend .v{transition:opacity .4s;transition-delay:calc(var(--i)*.12s + .5s)}
+.wait .fill{width:0!important}.wait .bar{transform:scaleY(0)}.wait .v{opacity:0}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:16px 0 4px}.months div{height:36px;border-radius:5px;background:var(--line);overflow:hidden}.months i{display:block;height:100%;background:var(--blue);transform:scaleX(0);transform-origin:left;transition:transform .16s linear}
+.scale{display:flex;justify-content:space-between;margin:0;max-width:none}
+@media(prefers-reduced-motion:reduce){.fill,.bar,.v,.months i{transition:none!important}}
 </style></head><body><main>
 <h1>The pandemic cushion is shrinking</h1>
 <p>If no new money came in, how many months could a US orchestra pay its bills from money it is free to spend? Based on public tax filings from <b id="n"></b> orchestras spending under $5 million a year.</p>
@@ -29,7 +34,7 @@ output{display:block;background:var(--pale);border-radius:8px;padding:14px;margi
 <h2 style="margin-top:24px">If gifts fell</h2><p class="soft">Simulated. Share of orchestras under $5 million that would run out if nothing else changed.</p>
 <label for="cut">Gifts and grants fall by</label><select id="cut"><option value="10">10%</option><option value="20" selected>20%</option><option value="30">30%</option></select><div id="stress" aria-live="polite"></div></section></div>
 <section><h2>Check your own orchestra</h2><p class="soft">Take these from your latest balance sheet and budget. Nothing you type leaves this page.</p>
-<div class="fields" id="calc"></div><output id="ans" aria-live="polite"></output></section>
+<div class="fields" id="calc"></div><div class="months" id="months" aria-hidden="true"></div><p class="soft scale" aria-hidden="true"><span>Month 1</span><span>Month 12</span></p><output id="ans" aria-live="polite"></output></section>
 <section><h2>Look up an orchestra</h2><p class="soft">Taken straight from tax filings. A low or negative number means money is tied up or owed. It doesn't mean the orchestra is closing. Names link to the filing.</p>
 <label for="find">Name, city or state</label><input id="find" type="search" placeholder="For example, Santa Rosa"><p class="soft" id="count" aria-live="polite" style="margin-top:8px"></p>
 <div class="scroll" tabindex="0" aria-label="Orchestra table"><table><thead><tr><th>Orchestra</th><th>State</th><th>Year end</th><th>Yearly expenses</th><th>Months, spendable</th><th>Months, cash</th></tr></thead><tbody id="rows"></tbody></table></div></section>
@@ -39,19 +44,25 @@ output{display:block;background:var(--pale);border-radius:8px;padding:14px;margi
 const R=/*RES*/,O=/*ORCH*/;const $=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',mo=x=>x.toFixed(1),usd=x=>'$'+Math.round(x).toLocaleString('en-US');
 const Y=R.trend.years,S=R.small_mid;$('n').textContent=S.n;
 $('tiles').innerHTML=[[mo(S.median),'months: the typical orchestra'],[pc(S.below3.share),'have under 3 months'],[pc(Y[2024].deficit.share),'lost money in 2024, up from '+pc(Y[2022].deficit.share)+' in 2022']].map(t=>`<section><div class="big">${t[0]}</div><div>${t[1]}</div></section>`).join('');
-$('tn').textContent=`Median months. Observed, the same ${R.trend.n} orchestras each year.`;
+$('tn').textContent=`Median months. Observed, the same ${R.trend.n} orchestras each year. The IRS files have gaps for 2020 and 2021.`;
 (()=>{const ys=[2018,2019,2020,2021,2022,2023,2024],h=v=>v*24;let s='';for(const g of[0,2,4,6])s+=`<line x1="28" x2="440" y1="${220-h(g)}" y2="${220-h(g)}" stroke="var(--line)"/><text class="s" x="0" y="${225-h(g)}">${g}</text>`;
-ys.forEach((y,i)=>{const x=40+i*57,v=Y[y];s+=`<text class="s" x="${x+18}" y="242" text-anchor="middle">${y}</text>`;if(v){const H=h(v.median),t=220-H;s+=`<rect class="hit" x="${x-8}" y="30" width="52" height="190" data-t="${y}: ${mo(v.median)} months. ${pc(v.below3.share)} under 3 months, ${pc(v.deficit.share)} lost money"/><path class="bar" data-t="${y}: ${mo(v.median)} months. ${pc(v.below3.share)} under 3 months, ${pc(v.deficit.share)} lost money" d="M${x} 220V${t+4}q0-4 4-4h28q4 0 4 4V220z"/><text x="${x+18}" y="${t-7}" text-anchor="middle">${mo(v.median)}</text>`}});
-s+=`<text class="s" x="190" y="196" text-anchor="middle">not in the</text><text class="s" x="190" y="212" text-anchor="middle">IRS files</text>`;$('trend').innerHTML=`<svg viewBox="0 0 445 250" role="img" aria-label="Median months: ${Object.keys(Y).map(y=>y+' '+mo(Y[y].median)).join(', ')}">${s}</svg>`})();
+ys.forEach((y,i)=>{const x=40+i*57,v=Y[y];s+=`<text class="s" x="${x+18}" y="242" text-anchor="middle">${y}</text>`;if(v){const H=h(v.median),t=220-H;s+=`<rect class="hit" x="${x-8}" y="30" width="52" height="190" data-t="${y}: ${mo(v.median)} months. ${pc(v.below3.share)} under 3 months, ${pc(v.deficit.share)} lost money"/><path class="bar" style="--i:${i}" data-t="${y}: ${mo(v.median)} months. ${pc(v.below3.share)} under 3 months, ${pc(v.deficit.share)} lost money" d="M${x} 220V${t+4}q0-4 4-4h28q4 0 4 4V220z"/><text class="v" style="--i:${i}" x="${x+18}" y="${t-7}" text-anchor="middle">${mo(v.median)}</text>`}});
+$('trend').innerHTML=`<svg viewBox="0 0 445 250" role="img" aria-label="Median months: ${Object.keys(Y).map(y=>y+' '+mo(Y[y].median)).join(', ')}">${s}</svg>`})();
 const bars=a=>a.map(([l,v])=>`<div class="row" data-t="${l}: ${pc(v)}"><span>${l}</span><div class="track"><div class="fill" style="width:${v*100}%"></div></div><b>${pc(v)}</b></div>`).join('');
 $('size').innerHTML=bars(Object.entries(R.bands).map(([k,v])=>[k,v.below3.share]));
-const stress=()=>{const v=R.stress['Small and mid-size'][$('cut').value];$('stress').innerHTML=bars([['In 12 months',v[12].share],['In 24 months',v[24].share]])};$('cut').onchange=stress;stress();
+const stress=()=>{const v=R.stress['Small and mid-size'][$('cut').value];$('stress').innerHTML=bars([['In 12 months',v[12].share],['In 24 months',v[24].share]])};$('cut').onchange=()=>{const old=[...document.querySelectorAll('#stress .fill')].map(f=>f.style.width);stress();const now=[...document.querySelectorAll('#stress .fill')],to=now.map(f=>f.style.width);now.forEach((f,i)=>{f.style.transition='none';f.style.width=old[i];f.offsetWidth;f.style.transition='';f.style.width=to[i]})};stress();
 const F=[['u','Net assets without donor restrictions',600000],['b','Buildings and equipment, after depreciation',150000],['d','Mortgages and bonds on them',50000],['e','Yearly expenses',1500000],['p','Depreciation in those expenses',30000]];
 $('calc').innerHTML=F.map(f=>`<div><label for="${f[0]}">${f[1]} ($)</label><input id="${f[0]}" type="number" step="1000" value="${f[2]}"></div>`).join('');
 const sm=O.filter(o=>o[4]<5e6).map(o=>o[5]);
-const calc=()=>{const v=k=>+$(k).value||0,c=v('e')-v('p');if(c<=0){$('ans').textContent='Enter yearly expenses larger than depreciation.';return}const s=v('u')-v('b')+v('d'),m=s/(c/12),r=sm.filter(x=>x<m).length/sm.length;
+$('months').innerHTML='<div><i></i></div>'.repeat(12);let shown=0;
+// One box per month. Boxes fill in order when months go up and empty in reverse when they go down.
+const months=m=>{const now=Math.max(0,Math.min(12,m)),up=now>=shown;[...$('months').querySelectorAll('i')].forEach((b,i)=>{b.style.transitionDelay=Math.max(0,up?i-Math.floor(shown):Math.ceil(shown)-1-i)*.09+'s';b.style.transform=`scaleX(${Math.max(0,Math.min(1,now-i))})`});shown=now};
+const calc=()=>{const v=k=>+$(k).value||0,c=v('e')-v('p');if(c<=0){$('ans').textContent='Enter yearly expenses larger than depreciation.';months(0);return}const s=v('u')-v('b')+v('d'),m=s/(c/12),r=sm.filter(x=>x<m).length/sm.length;if(ready)months(m);
 $('ans').innerHTML=`<b style="font-size:24px">${mo(m)} months</b><br>${usd(s)} you are free to spend. That is more months than ${pc(r)} of orchestras under $5 million.${m<3?` Reaching 3 months would take ${usd(3*c/12-s)} more.`:''}`};
-F.forEach(f=>$(f[0]).oninput=calc);calc();
+let ready=false;F.forEach(f=>$(f[0]).oninput=()=>{ready=true;calc()});calc();
+// Charts draw themselves the first time they are seen. With reduced motion they are simply there.
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches||!window.IntersectionObserver,start=e=>{if(e.id==='months'){ready=true;calc()}else e.classList.remove('wait')};
+['trend','size','stress','months'].forEach(k=>{const e=$(k);if(still)return start(e);if(k!=='months')e.classList.add('wait');const o=new IntersectionObserver(x=>{if(x.some(v=>v.isIntersecting)){o.disconnect();start(e)}},{threshold:.3});o.observe(e)});
 const list=()=>{const q=$('find').value.trim().toLowerCase(),a=O.filter(o=>(o[0]+' '+o[1]+' '+o[2]).toLowerCase().includes(q));$('count').textContent=a.length?`${a.length} of ${O.length} orchestras`:'No match. The orchestra may file a shorter form, or its filing may not separate restricted money.';
 $('rows').innerHTML=a.map(o=>`<tr><td><a href="https://projects.propublica.org/nonprofits/organizations/${o[7]}">${o[0].replace(/&/g,'&amp;')}</a></td><td>${o[2]}</td><td>${o[3]}</td><td>${usd(o[4])}</td><td>${mo(o[5])}</td><td>${mo(o[6])}</td></tr>`).join('')};$('find').oninput=list;list();
 document.addEventListener('pointermove',e=>{const t=e.target.closest('[data-t]'),b=$('tip');if(!t){b.style.display='none';return}b.textContent=t.dataset.t;b.style.display='block';b.style.left=Math.min(e.clientX+12,innerWidth-b.offsetWidth-8)+'px';b.style.top=e.clientY+14+'px'});
